@@ -147,7 +147,7 @@ if(big&&!window.TEST)(async function lips(){try{if(api()){const m=await api().mo
 function her(cx,base,H,t,a){if(!face.ok)return;
  // With no live voice shapes, fall back to plain loudness.
  const v=S.voice||0,m=performance.now()-heardAt<400?M:[v>.02?Math.min(.8,v*1.6):0,.1,0,0];
- face.step(t,m,S.voice>.02?0:you,S.ending?'bye':(S.work&&S.work.mood)||'',(S.work&&S.work.task)||'');
+ face.step(t,m,S.voice>.02?0:you,S.ending?'bye':(S.work&&S.work.mood)||S.feel||'',(S.work&&S.work.task)||'');
  lean+=((S.voice>.02?0:Math.min(1,you*1.6))-lean)*.03;
  const z=1+lean*.035,W=H*.8*z,HH=H*z;g.globalAlpha=a;g.imageSmoothingQuality='high';g.drawImage(face.draw(t),cx-W/2,base-HH,W,HH);g.globalAlpha=1}
 function drawBig(now){const t=fixed??(now-t0)/1000,s=still?0:t,cx=w/2;
