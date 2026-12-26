@@ -224,6 +224,7 @@ class Kaya:
         try:
             table = feeling_phrases(lambda w: model.vosk_model_find_word(w) >= 0)
             self.feelings = Feelings(KaldiRecognizer(model, RATE, json.dumps(list(table) + ["[unk]"])), table)
+            self.feelings.log = log
             log("feelings: %d phrases" % len(table))
         except Exception:
             log(traceback.format_exc())
