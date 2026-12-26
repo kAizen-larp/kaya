@@ -1,7 +1,7 @@
 """Reads the shape of the voice coming out of the speakers, for lip sync.
 
 It listens to the laptop's own sound output, works out how the mouth should look
-(open, wide, round, teeth) and prints that about 60 times a second. The sound
+(open, wide, round, teeth) and prints that about 60 times a second, with how lively it sounds. The sound
 stays in memory for a few hundredths of a second. It is never saved or sent.
 """
 import json
@@ -50,6 +50,15 @@ class Mouth:
         self.loud = 0.05
         self.f = np.array([500.0, 1500.0])
         self.out = np.zeros(4)
+        self.usual = None       # her usual pitch
+        self.tone = 0.0         # -1 soft and low, 1 high and lively
+
+    def pitch(self):
+        x = self.buf - self.buf.mean()
+        r = np.correlate(x, x, "full")[WIN - 1:]
+        lo, hi = RATE // 420, RATE // 130
+        i = lo + int(np.argmax(r[lo:hi]))
+        return RATE / i if r[0] > 0 and r[i] > 0.45 * r[0] else None
 
     def feed(self, block):
         """Returns open, wide, round, teeth: each 0 to 1."""
@@ -59,6 +68,7 @@ class Mouth:
         level = rms / self.loud
         if rms < 0.0015 or level < 0.04:
             target = np.zeros(4)
+            self.tone *= 0.992
         else:
             p = np.abs(np.fft.rfft(self.buf * WINDOW)) ** 2
             total = p.sum() + 1e-12
@@ -68,6 +78,11 @@ class Mouth:
                 if found:
                     self.f += (np.array(found) - self.f) * 0.5
             f1, f2 = self.f
+            f0 = self.pitch() if hiss < 0.3 else None
+            if f0:
+                self.usual = f0 if self.usual is None else self.usual + (f0 - self.usual) * 0.004
+                lively = 3.2 * np.log2(f0 / self.usual) + 0.9 * (level - 0.45)
+                self.tone += (max(-1.0, min(1.0, lively)) - self.tone) * 0.035
             hum = ramp(float(p[(FREQ > 90) & (FREQ < 420)].sum() / total), 0.9, 0.98)  # m, n
             jaw = ramp(f1, 380, 880)
             wide = ramp(f2, 1650, 2500) * (1 - 0.5 * jaw)
@@ -90,7 +105,7 @@ def main():
         with mic.recorder(samplerate=RATE, channels=1, blocksize=HOP) as rec:
             for n in range(60 * 30):  # look again now and then, in case the speakers change
                 block = rec.record(numframes=HOP)[:, 0]
-                now = [round(float(v), 2) for v in mouth.feed(block)]
+                now = [round(float(v), 2) for v in mouth.feed(block)] + [round(float(mouth.tone), 1)]
                 if now != last:
                     sys.stdout.write(json.dumps(now) + "\n")
                     sys.stdout.flush()

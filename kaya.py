@@ -19,6 +19,7 @@ import sounddevice as sd
 import webview
 
 from engine import RATE, WakeEngine, grammar
+from feelings import Feelings, phrases as feeling_phrases
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "ui", "index.html")
@@ -60,6 +61,7 @@ class Kaya:
         self.work = {}
         self.work_seen = None
         self.gauges = Gauges()
+        self.feelings = None    # hears what was said as a feeling
         self.mouth = None       # open, wide, round, teeth: the shape of the voice right now
         self.lips = None
         self.looking = False
@@ -80,6 +82,7 @@ class Kaya:
                 "session": self.session, "ending": self.ending, "ask": self.ask,
                 "voice": round(self.voice, 3), "work": self.work, "power": battery(),
                 "looking": self.looking,
+                "feel": self.feelings.now if self.feelings else "",
                 "cpu": self.gauges.cpu, "memory": self.gauges.memory}
 
     def wake_now(self):
@@ -218,6 +221,12 @@ class Kaya:
             self.place_mini(True)
             return
         self.engine = WakeEngine(rec, self.on_wake, sensitivity=SENSITIVITY)
+        try:
+            table = feeling_phrases(lambda w: model.vosk_model_find_word(w) >= 0)
+            self.feelings = Feelings(KaldiRecognizer(model, RATE, json.dumps(list(table) + ["[unk]"])), table)
+            log("feelings: %d phrases" % len(table))
+        except Exception:
+            log(traceback.format_exc())
         self.open_mic()
         failures = 0
         while True:
@@ -237,6 +246,8 @@ class Kaya:
                 continue
             try:
                 self.engine.feed(block, time.monotonic())
+                if self.feelings and self.session:
+                    self.feelings.feed(block, time.monotonic())
             except Exception:
                 log(traceback.format_exc())
 
@@ -276,6 +287,8 @@ class Kaya:
     # --- the call ---
     def start_session(self):
         self.ask, self.ending, self.voice, self.made_way = False, False, 0.0, False
+        if self.feelings:
+            self.feelings.now = ""
         self.session = True
         threading.Thread(target=self.follow, daemon=True).start()
         threading.Thread(target=self.follow_lips, daemon=True).start()
