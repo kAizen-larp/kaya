@@ -18,8 +18,9 @@ import numpy as np
 import sounddevice as sd
 import webview
 
+import weather
 from engine import RATE, WakeEngine, grammar
-from feelings import Feelings, phrases as feeling_phrases
+from feelings import NOT, Feelings, phrases as feeling_phrases
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "ui", "index.html")
@@ -51,6 +52,10 @@ class Kaya:
         self.session = False    # a Claude call that Kaya is the face of
         self.ending = False
         self.ask = False        # Claude is waiting for an approval
+        self.busy = False       # Claude is working on something
+        self.busy_since = 0.0
+        self.step = ""          # what it is doing, read from its window
+        self.weather = None
         self.made_way = False   # the Kaya screen moved aside for that approval
         self.voice = 0.0        # how loud the laptop's speakers are
         self.senses = None
@@ -79,11 +84,22 @@ class Kaya:
         return {"state": state, "note": self.note, "result": self.result,
                 "level": round(self.engine.level, 4) if self.engine else 0,
                 "claps": self.engine.clap_count if self.engine else 0,
-                "session": self.session, "ending": self.ending, "ask": self.ask,
-                "voice": round(self.voice, 3), "work": self.work, "power": battery(),
+                "session": self.session, "ending": self.ending, "ask": self.ask, "busy": self.busy,
+                "voice": round(self.voice, 3), "work": self.card(), "power": battery(),
+                "weather": self.weather,
                 "looking": self.looking,
                 "feel": self.feelings.now if self.feelings else "",
                 "cpu": self.gauges.cpu, "memory": self.gauges.memory}
+
+    def card(self):
+        """What the screen says about the work. The job Claude wrote down counts while it is
+        about this piece of work; otherwise the step that Claude's own window shows."""
+        written = self.work_seen or 0
+        if self.work.get("task") or self.work.get("done"):
+            if (written > self.busy_since - 20) if self.busy else (time.time() - written < 600):
+                return self.work
+        step = self.step if self.busy else ""
+        return {"task": step, "done": [], "next": [], "mood": self.work.get("mood", "")}
 
     def wake_now(self):
         self.on_wake()
@@ -223,7 +239,7 @@ class Kaya:
         self.engine = WakeEngine(rec, self.on_wake, sensitivity=SENSITIVITY)
         try:
             table = feeling_phrases(lambda w: model.vosk_model_find_word(w) >= 0)
-            self.feelings = Feelings(KaldiRecognizer(model, RATE, json.dumps(list(table) + ["[unk]"])), table)
+            self.feelings = Feelings(KaldiRecognizer(model, RATE, json.dumps(list(table) + NOT + ["[unk]"])), table)
             self.feelings.log = log
             log("feelings: %d phrases" % len(table))
         except Exception:
@@ -267,7 +283,7 @@ class Kaya:
             self.open_overlay("wake")
             time.sleep(2.6)
             code = subprocess.run([sys.executable, os.path.join(HERE, "open_claude.py")],
-                                  creationflags=NO_WINDOW, timeout=60).returncode
+                                  creationflags=NO_WINDOW, timeout=130).returncode
             self.result = {0: "", 2: "button", 3: "window", 4: "browser"}.get(code, "button")
             if code == 0:
                 self.start_session()
@@ -287,7 +303,7 @@ class Kaya:
 
     # --- the call ---
     def start_session(self):
-        self.ask, self.ending, self.voice, self.made_way = False, False, 0.0, False
+        self.ask, self.ending, self.voice, self.made_way, self.busy = False, False, 0.0, False, False
         if self.feelings:
             self.feelings.now = ""
         self.session = True
@@ -317,7 +333,7 @@ class Kaya:
             if not self.session:
                 return
             log("the call watcher stopped; restarting it")
-            self.voice, self.ask = 0.0, False
+            self.voice, self.ask, self.busy = 0.0, False, False
             time.sleep(3)
 
     def listen_to(self, senses):
@@ -327,6 +343,10 @@ class Kaya:
             except ValueError:
                 continue
             self.voice = news.get("voice", self.voice)
+            if news.get("busy") and not self.busy:
+                self.busy_since = time.time()
+            self.busy = news.get("busy", self.busy)
+            self.step = news.get("step", self.step) if self.busy else ""
             if "ask" in news:
                 self.make_way(news["ask"])
             if news.get("over"):
@@ -546,7 +566,8 @@ def main():
                 time.sleep(1)
 
     def begin():
-        for job in (app.listen, app.watch_work, door):
+        for job in (app.listen, app.watch_work, door,
+                    lambda: weather.watch(lambda now: setattr(app, "weather", now), log)):
             threading.Thread(target=job, daemon=True).start()
         if show:
             app.show_mini()

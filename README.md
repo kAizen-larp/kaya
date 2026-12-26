@@ -10,12 +10,12 @@ I grew up watching Iron Man, with Jarvis answering Tony and Ultron being terrify
 
 ## What it does
 
-- **Wakes on a clap and a phrase.** Kaya starts silently with Windows and shows nothing. Clap, then say "wake up Kaya" within six seconds.
+- **Wakes on a clap and a phrase.** Kaya starts silently with Windows and shows nothing. Clap, then say "wake up Kaya" within six seconds. It works with Claude closed too: she starts it herself.
 - **Has a face.** She wears the character I made for my [desktop AI companion](https://github.com/kAizen-larp/desktop-ai-companion). The two started as separate projects, and now they're one. She opens her eyes when she wakes, tilts her head when I talk, nods on the words she stresses and glances at her task list when it changes.
 - **Moves her lips to her voice.** Her mouth makes different shapes for "aa", "ee", "oo" and "s".
-- **Has feelings.** She blushes when I say something sweet and tucks her hair behind her ear, laughs at a joke, dozes off when nobody talks, and can look happy, excited, surprised, sad, pouty or thoughtful. I can also just ask: "show me a sad face".
+- **Has feelings.** She blushes when I say something sweet and tucks her hair behind her ear, laughs at a joke, gets sleepy at "good night", and can look happy, excited, surprised, sad, pouty or thoughtful. I can also just ask: "show me a sad face".
 - **Shows our talk.** The ring behind her is the last minute of the conversation: amber for her, pale for me.
-- **Shows her work.** What's done, what she's on and what comes next are on the left. Processor, memory and battery are on the right.
+- **Shows her work.** Four points at most, bottom left: a tick for done, a spinning circle for what she's on, an empty circle for what's left. Battery, time and weather are top right. Nothing else, so the screen stays calm.
 - **Gets out of the way.** When something needs my approval, she shrinks into the corner and comes back afterwards. She never approves anything for me.
 - **Can take a look.** When I ask, she takes a single camera picture during a call. This part is new and still being tested.
 
@@ -40,7 +40,8 @@ speaker sound ──► mouth shapes ──► her face ◄── call state, ta
 | `open_claude.py` | Opens Claude and starts voice mode |
 | `senses.py` | Follows the call: who is talking, approvals, hang-up |
 | `lips.py` | Turns the sound of her voice into mouth shapes |
-| `feelings.py` | Turns a short list of phrases into a feeling |
+| `feelings.py` | Turns phrases and tone into a feeling |
+| `weather.py` | Weather for the city in `city.txt` |
 | `ui/face.js` | Her face: one drawing, bent live on the graphics card |
 | `ui/index.html` | The rest of the screen |
 | `make_face.py` | Cuts out and enlarges the drawings she needs |
@@ -55,7 +56,7 @@ For the lips, `lips.py` listens to the laptop's own sound output and finds the v
 
 ![Her feelings](docs/kaya-feelings.png)
 
-Her feelings come from two places. `feelings.py` listens for about 330 short phrases, from either of us. `lips.py` compares her pitch and loudness with her usual, so a lively voice lifts her brows and a soft one settles her.
+Her feelings come from two places. `feelings.py` listens for about 320 short phrases, from either of us, and checks how they were said. It compares pitch, movement and loudness with that person's usual, so "that's funny" in a flat voice gets no laugh, and neither does "that's not funny". It matches phrases and tone, not full meaning. `lips.py` compares her pitch and loudness with her usual, so a lively voice lifts her brows and a soft one settles her.
 
 ## Set it up (Windows)
 
@@ -65,13 +66,14 @@ You need the Claude desktop app, signed in.
 2. Double-click `install.bat`. It makes a private Python environment, downloads a 40 MB offline speech model and adds Kaya to your startup.
 3. Clap, and say "wake up Kaya".
 
-Open the Kaya icon on the desktop to pause or quit. To always land in the same chat, put its link in a file called `chat.txt`. If claps are missed, raise `SENSITIVITY` in `kaya.py`.
+Open the Kaya icon on the desktop to pause or quit. Every wake opens a new chat. To always land in the same one, put its link in a file called `chat.txt`. Put your own city in `city.txt`. If claps are missed, raise `SENSITIVITY` in `kaya.py`.
 
 ## Privacy
 
 - The clap and the wake phrase are recognised on the laptop. Kaya never saves or sends audio.
 - Feelings are picked up on the laptop too. Only the feeling is kept, never the words.
 - During a call she also analyses the laptop's sound output to move her lips. That sound stays in memory for a fraction of a second.
+- For the weather, only the city goes out, to [Open-Meteo](https://open-meteo.com).
 - Once the call starts, Claude hears you as in any voice call.
 - The camera stays off unless she is asked to look. That one picture is deleted from the laptop after two minutes, but Claude sees it in the chat.
 
@@ -82,11 +84,13 @@ Open the Kaya icon on the desktop to pause or quit. To always land in the same c
 - **The first lip sync was bad.** It faded between six pictures by loudness, so the lips ghosted. Bending one drawing and listening to the vowels fixed both.
 - **Turning her head all the way.** I tried a ready-made 3D head, but it wasn't her. Then I tried blending drawings from the front, the side and the original angle. Each drawing had its own proportions, so her eyes drifted apart and her hair jumped at every switch. Now she stays one drawing.
 - **She missed simple requests.** "Show me a sad face" did nothing, because it wasn't on her list. Now every feeling can be asked for by name.
+- **She laughed at everything.** At first a single misheard phrase was enough, and silence made her doze off. Now the words and the tone have to agree, and the same feeling can't come straight back.
 - **The chat fooled the launcher.** Our messages contained words like "end this call", and she thought a call was already running. She now ignores buttons named after messages.
 - **A crash with no console.** The helper that follows the call died on import, because a library tried to write to a console that didn't exist.
 
 ## Next
 
+- [ ] Next class on the screen
 - [ ] Speak first, without being asked
 - [ ] Finish the camera look
 - [x] Her face, moves, feelings and lip sync

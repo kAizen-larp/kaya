@@ -52,6 +52,11 @@ def pick_voice_button(names):
     return None
 
 
+def off_call(names):
+    """Dictate and Send only show in the message box when no call is running."""
+    return not in_call(names) and any(n in ("Dictate", "Send message") for n in names)
+
+
 def log(*parts):
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, parts)) + "\n")
@@ -138,8 +143,13 @@ def main():
         except Exception as e:
             log("check for a running call failed:", e)
 
+    # With Claude closed, Windows has to start it first, and that can take a while.
+    cold = win is None
+    if cold:
+        log("Claude is closed; starting it")
     os.startfile(app_link)
-    deadline, names, since = time.time() + 20, [], None
+    deadline, names, ready, asked = time.time() + (100 if cold else 25), [], None, False
+    a_chat = "/chat/" in app_link
     time.sleep(1.0)
     while time.time() < deadline:
         win = claude_window(desktop)
@@ -147,19 +157,25 @@ def main():
             try:
                 found = buttons(win)
                 names = [n for n, _ in found]
+                if in_call(names):
+                    log("a call is already running")
+                    return 0
                 i = pick_voice_button(names)
-                if i is not None:
+                if i is not None and ready is None:
+                    ready = time.time()
+                if cold and ready and not asked and time.time() - ready > 1.5:
+                    asked = True  # a Claude that was just starting can miss the first link
+                    os.startfile(app_link)
+                    time.sleep(1.5)
+                    continue
+                # Give the right page time to open, so the call doesn't start in another chat.
+                # Only a chat that has begun has a name to change.
+                begun = any(re.search(r", rename (session|chat)$", n) for n in names)
+                there = begun == a_chat
+                if i is not None and (there or time.time() - ready > 12):
                     win.set_focus()
                     found[i][1].invoke()
                     log("pressed:", names[i])
-                    return 0
-                # A chat always offers the voice button unless a call is on already.
-                if len(names) < 8:
-                    since = None
-                elif since is None:
-                    since = time.time()
-                elif time.time() - since > 10:
-                    log("no voice button, so a call seems to be on; controls:", sorted(set(names)))
                     return 0
             except Exception as e:
                 log("retrying:", e)
@@ -168,6 +184,8 @@ def main():
         log("Claude window not found")
         return 3
     # Only short control labels, so chat titles stay out of the log.
+    if "Send message" in names or any("usage limit" in n for n in names):
+        log("Claude shows Send or a usage limit where the voice button should be")
     log("voice button not found; voice-like labels:",
         [n for n in names if re.search(r"voice|talk|call|speak|audio", n, re.I) and len(n) < 40])
     return 2
