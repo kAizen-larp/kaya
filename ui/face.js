@@ -118,7 +118,7 @@ class Face{
   if(this.born===null){this.born=t;this.head=[-.2,1.1];this.roll=-.03;this.want=[-.1,.7];this.next=t+1.25;this.blinkAt=t+2.6} // she is asleep, chin down
   const age=t-this.born,tone=mouth[4]||0;
   if(hearing>.12||mouth[0]>.08||this.voiceAt===0)this.voiceAt=t;
-  const hour=new Date().getHours();if(!act&&t-this.voiceAt>(hour<5?35:75))act='sleepy'; // nobody has talked for a while
+  
   const o=mouth[0],talking=o>.08||mouth[3]>.2;if(talking)this.quietAt=t;const speaking=t-this.quietAt<.45&&this.quietAt>0;
   if(speaking&&!this.phrase){ // a new sentence brings a new pose
    this.want=[R(-.5,.5),R(-.1,.13)];this.wantRoll=R(-.025,.025);this.wantBrow=R(.1,.7);this.wantSmile=R(.15,.55);this.wantGz=[0,0];this.next=t+R(2.4,4.2);if(Math.random()<.4)this.blinkAt=Math.min(this.blinkAt,t+.05)}

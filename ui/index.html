@@ -25,24 +25,24 @@ svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.6;fill:none;stroke
 #clock small{display:block;font-size:clamp(14px,1.05vw,18px);font-weight:400;color:var(--dim);margin-top:10px}
 #mood{position:absolute;left:0;right:0;bottom:clamp(8px,1.6vh,18px);text-shadow:0 0 14px #000,0 0 6px #000;text-align:center;font-size:clamp(20px,1.8vw,30px);font-weight:300}
 #work{position:absolute;left:var(--pad);bottom:var(--pad);width:min(23vw,380px)}
-#done{list-style:none;padding:0;margin:0 0 14px;color:var(--dim);font-size:clamp(14px,1.02vw,17px);line-height:1.4}
-#done li{padding:5px 0 5px 26px;position:relative}
-#done li::before{content:"";position:absolute;left:3px;top:.62em;width:11px;height:6px;border:solid var(--dim);border-width:0 0 1.6px 1.6px;transform:rotate(-45deg)}
-#task{font-size:clamp(18px,1.45vw,24px);line-height:1.35;padding-left:26px;position:relative}
-#task.busy::before{content:"";position:absolute;left:0;top:.35em;width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,179,71,.25);border-top-color:var(--her);animation:turn 1.1s linear infinite}
-#task.idle{padding-left:0}
-#next{list-style:none;padding:0;margin:12px 0 0;color:var(--dim);font-size:clamp(14px,1.02vw,17px);line-height:1.4}
-#next li{padding:4px 0 4px 26px;position:relative}
-#next li::before{content:"";position:absolute;left:4px;top:.72em;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--dim)}
+#points{list-style:none;padding:0;margin:0;line-height:1.35;font-size:clamp(16px,1.2vw,20px)}
+#points li{position:relative;padding:7px 0 7px 32px;color:var(--dim)}
+#points li::before{content:"";position:absolute;left:1px;top:calc(7px + .675em - 8px);width:16px;height:16px;border-radius:50%;border:1.6px solid var(--dim);box-sizing:border-box}
+#points .on{color:var(--text)}
+#points .on::before{border:2px solid rgba(255,179,71,.25);border-top-color:var(--her);animation:turn 1.1s linear infinite}
+#points .ok::before{border:0;background:var(--you)}
+#points .ok::after{content:"";position:absolute;left:5.5px;top:calc(7px + .675em - 3.6px);width:7px;height:3.5px;border:solid #000;border-width:0 0 1.8px 1.8px;transform:rotate(-45deg)}
 @keyframes turn{to{transform:rotate(1turn)}}
 #side{position:absolute;right:var(--pad);bottom:var(--pad);width:min(18vw,280px)}
-.gauge:last-child{margin-bottom:0!important}
-.gauge{display:grid;grid-template-columns:1fr auto;row-gap:7px;margin-bottom:16px;font-size:clamp(14px,1.02vw,17px);color:var(--dim)}
-.gauge b{font-weight:400;color:var(--text);font-variant-numeric:tabular-nums}
-.gauge i{grid-column:1/3;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
-.gauge i::after{content:"";display:block;height:100%;width:100%;background:var(--you);transform-origin:left;transform:scaleX(var(--v,0));transition:transform .9s}
-.gauge.low i::after{background:var(--her)}
-@media (prefers-reduced-motion:reduce){#task.busy::before{animation:none}}
+#power{position:absolute;right:0;bottom:calc(100% + 12px);display:flex;align-items:center;gap:8px;color:var(--dim)}
+#power[hidden]{display:none}
+#power b{font-weight:400;font-size:clamp(13px,.95vw,16px)}
+#power i{width:clamp(44px,3.6vw,60px);height:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+#power i::after{content:"";display:block;height:100%;background:var(--you);transform-origin:left;transform:scaleX(var(--v,0));transition:transform .9s}
+#power svg{height:11px;fill:var(--you);display:none}
+#power.charging svg{display:block}
+#power.low i::after{background:var(--her)}#power.low{color:var(--her)}
+@media (prefers-reduced-motion:reduce){#points .on::before{animation:none}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="mini" id="mini" hidden>
@@ -54,13 +54,11 @@ svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.6;fill:none;stroke
 </div>
 <div class="live" id="live" hidden>
   <div id="name">KAYA</div>
-  <div id="clock"><span id="time"></span><small id="day"></small></div>
+  <div id="clock"><div id="power" hidden><svg viewBox="0 0 8 12"><path d="M5 0L0 7h3.2L2.6 12 8 4.8H4.7z"/></svg><i></i><b></b></div><span id="time"></span><small id="day"></small><small id="sky"></small></div>
   <div id="mood" aria-live="polite"></div>
-  <div id="work"><ul id="done"></ul><div id="task"></div><ol id="next"></ol></div>
+  <div id="work"><ul id="points"></ul></div>
   <div id="side">
-    <div class="gauge" id="cpu"><span>Processor</span><b></b><i></i></div>
-    <div class="gauge" id="memory"><span>Memory</span><b></b><i></i></div>
-    <div class="gauge" id="power"><span>Battery</span><b></b><i></i></div>
+    <div id="class" hidden><small>Next class</small><b id="subject"></b><span id="when"></span></div>
   </div>
 </div>
 <script src="face.js"></script>
@@ -98,15 +96,27 @@ function apply(s){
  // Hold the last speaker for a moment, so the words do not flicker between syllables.
  if(s.voice>.02){mood='Speaking';quiet=now+700}else if(s.level>.02&&now>quiet){mood='Hearing you';quiet=now+700}else if(now>quiet)mood='Listening';
  put('mood',s.ending?'Talk soon':s.looking?'Looking at you':s.ask?'I need your OK in Claude':mood);
- put('task',work.task||'Nothing running. Just ask.');
- list('done',work.done||[]);list('next',work.next||[]);
- $('task').className=work.task?'busy':'idle';
- gauge('cpu',s.cpu);gauge('memory',s.memory);gauge('power',s.power&&s.power.percent,s.power&&s.power.charging?' charging':'');
- $('power').classList.toggle('low',!!s.power&&!s.power.charging&&s.power.percent<=20);
+ points(s,work);
+ const w=s.weather;put('sky',w?w.now+'\u00b0 '+w.sky.toLowerCase()+(w.rain>=40?', '+w.rain+'% chance of rain':''):'');
+ const k=s.next_class;$('class').hidden=!k;if(k){put('subject',k.name);put('when',k.when)}
+ const b=s.power,P=$('power');P.hidden=!b;
+ if(b){const t=b.percent+'%';if(P.lastChild.textContent!==t){P.lastChild.textContent=t;P.style.setProperty('--v',b.percent/100)}
+  P.classList.toggle('charging',b.charging);P.classList.toggle('low',!b.charging&&b.percent<=20)}
  const n=new Date();put('time',n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}));
  put('day',n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}))}
-function list(id,a){const d=a.join('\n'),e=$(id);if((e.dataset.v||'')!==d){e.dataset.v=d;e.replaceChildren(...a.map(x=>{const l=document.createElement('li');l.textContent=x;return l}))}}
-function gauge(id,v,more=''){const e=$(id);e.hidden=v==null;if(v==null)return;const b=e.querySelector('b'),t=v+'%'+more;if(b.textContent!==t){b.textContent=t;e.style.setProperty('--v',v/100)}}
+// Four points at most: what is done, what is on now, what is still to come.
+let past=[],on1='',ended=0;
+function points(s,work){
+ let done=work.done||[],now=work.task||'',next=work.next||[];
+ if(!done.length&&!next.length){ // no written list: tick off each step as the next one starts
+  if(now&&now!==on1){if(on1&&!past.includes(on1))past.push(on1);on1=now}
+  if(s.busy)ended=0;else if(!ended)ended=performance.now();else if(performance.now()-ended>45e3){past=[];on1=''}
+  done=past.filter(x=>x!==now);if(!now&&s.busy)now='Working on what you asked'}
+ else{past=[];on1=''}
+ next=next.slice(0,now?2:3);done=done.slice(-(4-next.length-(now?1:0)));
+ const rows=[...done.map(x=>['ok',x]),...(now?[[s.busy?'on':'',now]]:[]),...next.map(x=>['',x])],d=JSON.stringify(rows),e=$('points');
+ if(e.dataset.v===d)return;e.dataset.v=d;
+ e.replaceChildren(...rows.map(([k,x])=>{const l=document.createElement('li');l.className=k;l.textContent=x;return l}))}
 const api=()=>window.pywebview&&window.pywebview.api, on=(id,f)=>$(id).onclick=()=>api()&&api()[f]();
 $('mini').hidden=big;$('live').hidden=!big;
 on('now','wake_now');on('full','show_full');on('pause','toggle_pause');on('quit','quit');on('hide','hide');
