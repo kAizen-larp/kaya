@@ -1,0 +1,10 @@
+Copyright (c) 2026 Kritarth Jain (GitHub: kAizen-larp). All rights reserved.
+
+This repository is public so the work can be viewed and evaluated. No license is granted to
+use, copy, modify, merge, publish, distribute, sublicense or sell this software or its
+assets (including the character art), in whole or in part, without prior written
+permission from the copyright holder.
+
+Viewing the code on GitHub, and forking it within GitHub as GitHub's Terms of Service allow,
+is permitted. Third-party libraries listed in requirements.txt, and the speech model the app
+downloads, keep their own licenses.

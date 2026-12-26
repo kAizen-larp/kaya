@@ -1,0 +1,7 @@
+numpy
+sounddevice==0.5.6
+vosk==0.3.45
+pywebview==6.2.1
+pywinauto==0.6.9
+opencv-python-headless
+soundcard==0.4.6

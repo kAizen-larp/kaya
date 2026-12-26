@@ -1,0 +1,88 @@
+# Kaya
+
+![Kaya talking to me](docs/kaya-speaking.png)
+
+I clap, say "wake up Kaya", and my laptop wakes up as my own assistant.
+
+I grew up watching Iron Man, with Jarvis answering Tony and Ultron being terrifying, and I always wanted one of my own. So I'm building mine, for fun and exactly the way I like it. Mine is called Kaya, she's a she, and she's a little bit anime. Because why not?
+
+🚧 Work in progress. This is a personal project, and it changes whenever I think of something new.
+
+## What it does
+
+- **Wakes on a clap and a phrase.** Kaya starts silently with Windows and shows nothing. Clap, then say "wake up Kaya" within six seconds.
+- **Has a face.** She wears the character I made for my [desktop AI companion](https://github.com/kAizen-larp/desktop-ai-companion). She opens her eyes when she wakes, tilts her head when I talk, nods on the words she stresses and glances at her task list when it changes.
+- **Moves her lips to her voice.** Her mouth makes different shapes for "aa", "ee", "oo" and "s".
+- **Shows our talk.** The ring behind her is the last minute of the conversation: amber for her, pale for me.
+- **Shows her work.** What's done, what she's on and what comes next are on the left. Processor, memory and battery are on the right.
+- **Gets out of the way.** When something needs my approval, she shrinks into the corner and comes back afterwards. She never approves anything for me.
+- **Can take a look.** When I ask, she takes a single camera picture during a call. This part is new and still being tested.
+
+![The wake-up screen](docs/kaya-waking.png)
+
+## What she runs on
+
+Kaya is the ears, the face and the launcher. The conversation itself is a voice call in the Claude desktop app, which runs behind her screen. I didn't build the AI model or the voice.
+
+```
+clap ──► "wake up Kaya" (offline, Vosk) ──► Kaya's screen opens
+                                                 │
+                       starts a voice call in Claude, behind it
+                                                 │
+speaker sound ──► mouth shapes ──► her face ◄── call state, task list
+```
+
+| File | What it does |
+|---|---|
+| `engine.py` | Hears the clap and the phrase |
+| `kaya.py` | The app: windows, microphone, call session |
+| `open_claude.py` | Opens Claude and starts voice mode |
+| `senses.py` | Follows the call: who is talking, approvals, hang-up |
+| `lips.py` | Turns the sound of her voice into mouth shapes |
+| `ui/face.js` | Her face: one drawing, bent live on the graphics card |
+| `ui/index.html` | The rest of the screen |
+| `make_face.py` | Cuts out and enlarges the two drawings she needs |
+
+## How her face works
+
+There are only two drawings: eyes open and eyes closed. Everything else is a shader that bends the picture. It opens the lips along their own seam, drops the jaw, turns the head by moving the nose further than the ears, and lets the hair lag behind.
+
+For the lips, `lips.py` listens to the laptop's own sound output and finds the voice's first two resonances. A high first one means an open jaw. The second one tells "ee" from "oo". Hiss means teeth.
+
+## Set it up (Windows)
+
+You need the Claude desktop app, signed in.
+
+1. Download this repo and put the folder somewhere permanent.
+2. Double-click `install.bat`. It makes a private Python environment, downloads a 40 MB offline speech model and adds Kaya to your startup.
+3. Clap, and say "wake up Kaya".
+
+Open the Kaya icon on the desktop to pause or quit. To always land in the same chat, put its link in a file called `chat.txt`. If claps are missed, raise `SENSITIVITY` in `kaya.py`.
+
+## Privacy
+
+- The clap and the wake phrase are recognised on the laptop. Kaya never saves or sends audio.
+- During a call she also analyses the laptop's sound output to move her lips. That sound stays in memory for a fraction of a second.
+- Once the call starts, Claude hears you as in any voice call.
+- The camera stays off unless she is asked to look. That one picture is deleted from the laptop after two minutes, but Claude sees it in the chat.
+
+## Things that went wrong
+
+- **Her first name was Nex.** Speech recognition kept writing "next", so she got a new one.
+- **A clap is not just a loud noise.** Speech, coughs and thumps are loud too. The detector checks for a sudden start, a bright sound and a fast fade, all within 140 ms.
+- **The first lip sync was bad.** It faded between six pictures by loudness, so the lips ghosted. Bending one drawing and listening to the vowels fixed both.
+- **The chat fooled the launcher.** Our messages contained words like "end this call", and she thought a call was already running. She now ignores buttons named after messages.
+- **A crash with no console.** The helper that follows the call died on import, because a library tried to write to a console that didn't exist.
+
+## Next
+
+- [ ] Speak first, without being asked
+- [ ] Finish the camera look
+- [x] Her face, moves and lip sync
+- [x] Silent startup
+
+## License
+
+Copyright © 2026 Kritarth Jain. All rights reserved. The code and character art are public to view, but may not be copied, reused or redistributed without permission. See [LICENSE](LICENSE).
+
+A fan project. Not affiliated with Marvel or Anthropic.
