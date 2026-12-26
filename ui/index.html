@@ -149,7 +149,7 @@ function her(cx,base,H,t,a){if(!face.ok)return;
  const v=S.voice||0,m=performance.now()-heardAt<400?M:[v>.02?Math.min(.8,v*1.6):0,.1,0,0];
  face.step(t,m,S.voice>.02?0:you,S.ending?'bye':(S.work&&S.work.mood)||S.feel||'',(S.work&&S.work.task)||'');
  lean+=((S.voice>.02?0:Math.min(1,you*1.6))-lean)*.03;
- const z=1+lean*.035,W=H*.8*z,HH=H*z;g.globalAlpha=a;g.imageSmoothingQuality='high';g.drawImage(face.draw(t),cx-W/2,base-HH,W,HH);g.globalAlpha=1}
+ const z=1+lean*.035,W=H*.8*z,HH=H*z;g.globalAlpha=a;g.imageSmoothingQuality='high';g.drawImage(face.draw(t),cx-W/2,base-HH,W,HH);face.drawHand(g,cx-W/2,base-HH,W,HH);g.globalAlpha=1}
 function drawBig(now){const t=fixed??(now-t0)/1000,s=still?0:t,cx=w/2;
  if(liveAt===null&&S.session&&t>2.4)liveAt=t;
  const L=liveAt===null?0:ease((t-liveAt)/1.5); // 0 is the word, 1 is the living core
